@@ -2,7 +2,7 @@
   "version": 2,
   "functions": {
     "api/index.js": {
-      "includeFiles": "{catalogo/**,src/**,server.js,package.json}"
+      "includeFiles": "{catalogo/**,src/**,server.js,package.json,node_modules/node-unrar-js/dist/js/unrar.wasm}"
     }
   },
   "routes": [

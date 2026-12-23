@@ -145,33 +145,69 @@ async function extractZipPage(absPath, entryName) {
   return entry.getData();
 }
 
+async function findFirstFile(dir) {
+  try {
+    const entries = await fs.readdir(dir, { withFileTypes: true });
+    for (const ent of entries) {
+      const full = path.join(dir, ent.name);
+      if (ent.isFile()) return full;
+      if (ent.isDirectory()) {
+        const nested = await findFirstFile(full);
+        if (nested) return nested;
+      }
+    }
+  } catch { /* ignore */ }
+  return null;
+}
+
 async function extractRarPage(absPath, entryName) {
-  const data = await fs.readFile(absPath);
-  const extractor = await createExtractorFromData({ data: toArrayBuffer(data) });
-  // node-unrar-js expects the exact internal name; our entryName is normalized to /
-  // Try exact match first, then backslash variant.
-  let extracted = extractor.extract({ files: [entryName] });
-  let files = [...extracted.files];
-  let f = files.find((x) => x.extraction);
-  if (!f) {
-    const alt = entryName.replace(/\//g, '\\');
-    extracted = extractor.extract({ files: [alt] });
-    files = [...extracted.files];
-    f = files.find((x) => x.extraction);
-  }
-  if (!f || !f.extraction) {
-    // Fallback: extract all and pick by normalized name (some archives store odd separators)
-    const all = extractor.extract();
-    const allFiles = [...all.files];
-    const want = entryName.replace(/\\/g, '/');
-    f = allFiles.find((x) => normalizeSlashes(x.fileHeader?.name || '') === want && x.extraction);
-  }
-  if (!f || !f.extraction) {
-    const e = new Error('Página não encontrada no arquivo.');
-    e.status = 404;
+  // Use file-based extractor to avoid loading the whole archive into JS heap (important on Vercel).
+  const tmpDir = path.join(PAGE_CACHE_DIR, '_tmp_' + process.pid + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8));
+  await fs.mkdir(tmpDir, { recursive: true });
+  try {
+    const extractor = await createExtractorFromFile({ filepath: absPath, targetPath: tmpDir });
+    const namesToTry = [entryName, entryName.replace(/\//g, '\\')];
+    let hit = null;
+    for (const name of namesToTry) {
+      try {
+        const extracted = extractor.extract({ files: [name] });
+        const files = [...extracted.files];
+        hit = files.find((x) => x.fileHeader && !x.fileHeader.flags?.directory);
+        if (hit) break;
+      } catch { /* try next name */ }
+    }
+    if (!hit) {
+      // Fallback: extract all, then match by normalized name
+      const ex2 = await createExtractorFromFile({ filepath: absPath, targetPath: tmpDir });
+      const all = [...ex2.extract().files];
+      const want = entryName.replace(/\\/g, '/');
+      hit = all.find((x) => normalizeSlashes(x.fileHeader?.name || '') === want);
+    }
+    if (!hit) {
+      const e = new Error('Página não encontrada no arquivo.');
+      e.status = 404;
+      throw e;
+    }
+    const headerName = hit.fileHeader?.name || entryName;
+    const candidates = [
+      path.join(tmpDir, headerName),
+      path.join(tmpDir, headerName.replace(/\\/g, '/')),
+      path.join(tmpDir, headerName.replace(/\//g, path.sep)),
+      path.join(tmpDir, entryName),
+      path.join(tmpDir, entryName.replace(/\//g, path.sep)),
+      path.join(tmpDir, path.basename(headerName)),
+    ];
+    for (const p of candidates) {
+      try { return await fs.readFile(p); } catch { /* next */ }
+    }
+    const found = await findFirstFile(tmpDir);
+    if (found) return await fs.readFile(found);
+    const e = new Error('Página extraída, mas o arquivo temporário não foi localizado.');
+    e.status = 500;
     throw e;
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   }
-  return Buffer.from(f.extraction);
 }
 
 function cacheKeyFor(itemId, pageIndex, entryName) {
