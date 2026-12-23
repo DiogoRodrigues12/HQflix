@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import path from 'node:path';
-import { createExtractorFromData } from 'node-unrar-js';
+import { createExtractorFromData, createExtractorFromFile } from 'node-unrar-js';
 import AdmZip from 'adm-zip';
 import { PAGE_CACHE_DIR, isImageName, normalizeSlashes } from './config.js';
 
@@ -57,16 +57,32 @@ async function listZipEntries(absPath) {
   return entries;
 }
 
+function toArrayBuffer(buf) {
+  // Efficiently get an ArrayBuffer view/copy from a Node Buffer.
+  return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+}
+
 async function listRarEntries(absPath) {
-  const data = await fs.readFile(absPath);
-  const extractor = await createExtractorFromData({ data: Uint8Array.from(data).buffer });
-  const list = extractor.getFileList();
-  const headers = [...list.fileHeaders];
-  const entries = headers
-    .filter((h) => !h.flags?.directory && isImageName(h.name))
-    .map((h) => ({ name: normalizeSlashes(h.name), size: h.unpSize || 0 }))
-    .sort((a, b) => naturalCompare(a.name, b.name));
-  return entries;
+  // Prefer file-based extractor (avoids loading the whole archive into JS memory).
+  try {
+    const extractor = await createExtractorFromFile({ filepath: absPath });
+    const list = extractor.getFileList();
+    const headers = [...list.fileHeaders];
+    return headers
+      .filter((h) => !h.flags?.directory && isImageName(h.name))
+      .map((h) => ({ name: normalizeSlashes(h.name), size: h.unpSize || 0 }))
+      .sort((a, b) => naturalCompare(a.name, b.name));
+  } catch {
+    // Fallback: data-based extractor (more compatible in some environments)
+    const data = await fs.readFile(absPath);
+    const extractor = await createExtractorFromData({ data: toArrayBuffer(data) });
+    const list = extractor.getFileList();
+    const headers = [...list.fileHeaders];
+    return headers
+      .filter((h) => !h.flags?.directory && isImageName(h.name))
+      .map((h) => ({ name: normalizeSlashes(h.name), size: h.unpSize || 0 }))
+      .sort((a, b) => naturalCompare(a.name, b.name));
+  }
 }
 
 export async function getArchiveIndex(absPath) {
@@ -84,16 +100,26 @@ export async function getArchiveIndex(absPath) {
   const rar = isArchiveRar(absPath);
   let entries;
   let type = rar ? 'rar' : 'zip';
+  let primaryErr = null;
   try {
     entries = rar ? await listRarEntries(absPath) : await listZipEntries(absPath);
   } catch (err) {
+    primaryErr = err;
     // fallback: try the other format (some files are misnamed)
-    if (rar) {
-      entries = await listZipEntries(absPath);
-      type = 'zip';
-    } else {
-      entries = await listRarEntries(absPath);
-      type = 'rar';
+    try {
+      if (rar) {
+        entries = await listZipEntries(absPath);
+        type = 'zip';
+      } else {
+        entries = await listRarEntries(absPath);
+        type = 'rar';
+      }
+    } catch {
+      // Surface the original error (more relevant than the fallback error)
+      const e = new Error(`Não foi possível ler o arquivo (${path.basename(absPath)}): ${primaryErr?.message || String(primaryErr)}`);
+      e.status = 422;
+      e.cause = primaryErr;
+      throw e;
     }
   }
 
@@ -121,7 +147,7 @@ async function extractZipPage(absPath, entryName) {
 
 async function extractRarPage(absPath, entryName) {
   const data = await fs.readFile(absPath);
-  const extractor = await createExtractorFromData({ data: Uint8Array.from(data).buffer });
+  const extractor = await createExtractorFromData({ data: toArrayBuffer(data) });
   // node-unrar-js expects the exact internal name; our entryName is normalized to /
   // Try exact match first, then backslash variant.
   let extracted = extractor.extract({ files: [entryName] });
@@ -132,6 +158,13 @@ async function extractRarPage(absPath, entryName) {
     extracted = extractor.extract({ files: [alt] });
     files = [...extracted.files];
     f = files.find((x) => x.extraction);
+  }
+  if (!f || !f.extraction) {
+    // Fallback: extract all and pick by normalized name (some archives store odd separators)
+    const all = extractor.extract();
+    const allFiles = [...all.files];
+    const want = entryName.replace(/\\/g, '/');
+    f = allFiles.find((x) => normalizeSlashes(x.fileHeader?.name || '') === want && x.extraction);
   }
   if (!f || !f.extraction) {
     const e = new Error('Página não encontrada no arquivo.');
