@@ -116,7 +116,7 @@ function renderHero(){
   const backdrop = $('#heroBackdropArt');
   if (backdrop) {
     backdrop.innerHTML = cover
-      ? `<img src="${escapeHtml(cover)}" alt="" class="hero-bg-img"><div class="hero-bg-scrim"></div>`
+      ? `<img src="${escapeHtml(cover)}" alt="" class="hero-bg-img" loading="eager" decoding="async"><div class="hero-bg-scrim"></div>`
       : `<div class="hero-bg-fallback" style="--ph-a:${a};--ph-b:${b}"></div><div class="hero-bg-scrim"></div>`;
   }
   const eyebrow = $('#heroEyebrowText'); if (eyebrow) eyebrow.textContent = section ? section.title : item.series;
@@ -324,7 +324,7 @@ function openModal(id){
   const section = state.sections.find(s=>s.id===item.section);
   const [a,b] = seriesAccent(item.series);
   const cover = coverUrl(item);
-  $('#modalHeroBg').innerHTML = cover ? `<img src="${escapeHtml(cover)}" alt="" class="modal-hero-img">` : `<div class="modal-hero-fallback" style="--ph-a:${a};--ph-b:${b}"></div>`;
+  $('#modalHeroBg').innerHTML = cover ? `<img src="${escapeHtml(cover)}" alt="" class="modal-hero-img" loading="lazy" decoding="async">` : `<div class="modal-hero-fallback" style="--ph-a:${a};--ph-b:${b}"></div>`;
   $('#modalCover').innerHTML = coverHTML(item,'modal-cover-art',true);
   $('#modalSeries').textContent = item.series;
   $('#modalTitle').textContent = item.title;
