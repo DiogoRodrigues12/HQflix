@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <title>Lendo... | HQflix</title>
+  <script>
+    (function () {
+      if (location.protocol !== 'file:') {
+        var base = document.createElement('base');
+        base.href = location.origin + '/catalogo/';
+        document.head.appendChild(base);
+      }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@400;500;600;700;800&family=Barlow+Condensed:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="reader.css?v=1">
+</head>
+<body>
+  <div class="app" id="app" data-panel="closed">
+    <!-- Top bar -->
+    <header class="topbar" id="topbar">
+      <div class="topbar-left">
+        <a class="icon-btn back-btn" href="index.html" id="backBtn" aria-label="Voltar ao catálogo" title="Voltar ao catálogo (Esc)">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </a>
+        <a class="brand" href="index.html" aria-label="HQflix início">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="28" height="28" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ff3d5a"/><stop offset="100%" stop-color="#ff8a3d"/></linearGradient></defs>
+              <rect x="2" y="2" width="28" height="28" rx="8" fill="url(#rg)"/>
+              <path d="M10 9h3v5h6V9h3v14h-3v-6h-6v6h-3V9z" fill="#fff"/>
+            </svg>
+          </span>
+          <span class="brand-name">HQ<span class="brand-flix">flix</span></span>
+        </a>
+        <div class="title-block">
+          <p class="title-series" id="seriesLabel">Carregando...</p>
+          <h1 class="title-main" id="titleLabel">Leitor</h1>
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <div class="page-indicator" aria-live="polite">
+          <span class="page-indicator-label">Página</span>
+          <span class="page-indicator-value"><strong id="pageCurrent">-</strong> <span class="page-indicator-sep">/</span> <span id="pageTotal">-</span></span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="save-pill" id="savePill" aria-live="polite">
+          <span class="save-dot" id="saveDot"></span>
+          <span id="saveText">Pronto</span>
+        </div>
+        <button class="icon-btn" id="btnBookmark" aria-label="Adicionar marcador nesta página" title="Marcador (B)">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg>
+        </button>
+        <button class="icon-btn" id="btnFullscreen" aria-label="Tela cheia" title="Tela cheia (F)">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" id="fullscreenIcon"><path d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3"/></svg>
+        </button>
+        <button class="icon-btn" id="btnPanel" aria-label="Abrir painel" aria-expanded="false" aria-controls="sidePanel" title="Painel (I)">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Reading stage -->
+    <main class="stage-wrap" id="stageWrap">
+      <div class="stage" id="stage">
+        <div class="page-loading" id="pageLoading" aria-hidden="true">
+          <div class="spinner"></div>
+          <span>Carregando página...</span>
+        </div>
+
+        <div class="spread" id="spread" data-fit="screen" data-mode="single">
+          <figure class="page-slot" id="slotA">
+            <div class="page-skeleton" id="skeletonA"></div>
+            <img id="imgA" class="page-img" alt="Página da HQ" draggable="false" />
+          </figure>
+          <figure class="page-slot" id="slotB" hidden>
+            <div class="page-skeleton" id="skeletonB"></div>
+            <img id="imgB" class="page-img" alt="Página da HQ (continuação)" draggable="false" />
+          </figure>
+        </div>
+
+        <!-- Click zones -->
+        <button class="nav-zone nav-zone-prev" id="zonePrev" aria-label="Página anterior" tabindex="-1"></button>
+        <button class="nav-zone nav-zone-next" id="zoneNext" aria-label="Próxima página" tabindex="-1"></button>
+
+        <!-- Empty/error state -->
+        <div class="stage-state" id="stageState" hidden>
+          <div class="stage-state-icon" id="stageStateIcon">!</div>
+          <h2 id="stageStateTitle">Não foi possível abrir esta HQ</h2>
+          <p id="stageStateMsg">Tente novamente.</p>
+          <div class="stage-state-actions">
+            <button class="btn btn-primary" id="btnRetry">Tentar novamente</button>
+            <a class="btn btn-secondary" href="index.html">Voltar ao catálogo</a>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom controls -->
+    <footer class="controls" id="controls">
+      <div class="controls-left">
+        <button class="icon-btn" id="btnPrev" aria-label="Página anterior" title="Anterior (←)">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <button class="icon-btn" id="btnNext" aria-label="Próxima página" title="Próxima (→)">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+
+        <div class="scrubber-wrap">
+          <input type="range" id="pageSlider" class="scrubber" min="1" max="1" value="1" aria-label="Selecionar página">
+          <div class="scrubber-meta">
+            <span id="scrubberHint" class="scrubber-hint">Use as setas para navegar</span>
+            <span id="progressPct" class="scrubber-pct">0%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls-right">
+        <div class="control-group">
+          <label class="control-label" for="pageInput">Ir para</label>
+          <input id="pageInput" class="page-input" type="number" min="1" value="1" inputmode="numeric" aria-label="Ir para página">
+        </div>
+
+        <div class="control-divider"></div>
+
+        <div class="control-group zoom-group">
+          <button class="icon-btn small" id="btnZoomOut" aria-label="Diminuir zoom" title="Zoom - (-)">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5M8 11h6"/></svg>
+          </button>
+          <button class="zoom-label" id="btnZoomReset" title="Redefinir zoom (0)" aria-label="Redefinir zoom"><span id="zoomLabel">100%</span></button>
+          <button class="icon-btn small" id="btnZoomIn" aria-label="Aumentar zoom" title="Zoom + (+)">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5M11 8v6M8 11h6"/></svg>
+          </button>
+        </div>
+
+        <div class="control-divider"></div>
+
+        <div class="control-group">
+          <label class="control-label" for="fitSelect">Ajuste</label>
+          <select id="fitSelect" class="control-select" aria-label="Modo de ajuste">
+            <option value="screen" selected>Tela inteira</option>
+            <option value="width">Largura</option>
+            <option value="height">Altura</option>
+            <option value="original">Original</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label class="control-label" for="modeSelect">Páginas</label>
+          <select id="modeSelect" class="control-select" aria-label="Modo de páginas">
+            <option value="single" selected>1 página</option>
+            <option value="double">2 páginas</option>
+          </select>
+        </div>
+
+        <button class="icon-btn small" id="btnRotate" aria-label="Girar página" title="Girar (R)">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 11-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+        </button>
+
+        <button class="icon-btn small" id="btnHelp" aria-label="Atalhos de teclado" title="Atalhos (?)">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.8 2.8 0 015.1 1.5c0 1.8-2.6 2.2-2.6 4"/><circle cx="12" cy="17" r=".8" fill="currentColor" stroke="none"/></svg>
+        </button>
+      </div>
+    </footer>
+
+    <!-- Side panel -->
+    <aside class="side-panel" id="sidePanel" aria-label="Painel lateral" aria-hidden="true">
+      <div class="panel-head">
+        <div class="panel-tabs" role="tablist" aria-label="Seções do painel">
+          <button class="panel-tab active" role="tab" aria-selected="true" aria-controls="tabInfo" id="tabBtnInfo" data-tab="info">Info</button>
+          <button class="panel-tab" role="tab" aria-selected="false" aria-controls="tabPages" id="tabBtnPages" data-tab="pages">Páginas</button>
+          <button class="panel-tab" role="tab" aria-selected="false" aria-controls="tabBookmarks" id="tabBtnBookmarks" data-tab="bookmarks">Marcadores</button>
+        </div>
+        <button class="icon-btn small" id="btnClosePanel" aria-label="Fechar painel">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+
+      <div class="panel-body">
+        <section class="panel-pane active" role="tabpanel" id="tabInfo" aria-labelledby="tabBtnInfo">
+          <div class="info-cover" id="infoCover"></div>
+          <div class="info-meta">
+            <p class="eyebrow"><span class="eyebrow-line"></span><span id="infoSeries">Série</span></p>
+            <h2 class="info-title" id="infoTitle">Título</h2>
+            <p class="info-sub" id="infoSub"></p>
+            <p class="info-synopsis" id="infoSynopsis"></p>
+            <dl class="info-details">
+              <div><dt>Formato</dt><dd id="infoFormat">-</dd></div>
+              <div><dt>Tamanho</dt><dd id="infoSize">-</dd></div>
+              <div><dt>Páginas</dt><dd id="infoPages">-</dd></div>
+              <div><dt>Progresso</dt><dd id="infoProgress">-</dd></div>
+            </dl>
+            <div class="info-actions">
+              <button class="btn btn-secondary btn-full" id="btnMarkRead">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+                <span id="btnMarkReadLabel">Marcar como concluída</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel-pane" role="tabpanel" id="tabPages" aria-labelledby="tabBtnPages" hidden>
+          <p class="panel-hint">Clique em uma página para abrir. A página atual fica destacada.</p>
+          <div class="thumbs" id="thumbs"></div>
+        </section>
+
+        <section class="panel-pane" role="tabpanel" id="tabBookmarks" aria-labelledby="tabBtnBookmarks" hidden>
+          <div class="bookmarks-head">
+            <p class="panel-hint">Salve páginas importantes para voltar depois.</p>
+            <button class="btn-ghost small" id="btnAddBookmarkHere">+ Marcar página atual</button>
+          </div>
+          <div class="bookmarks-list" id="bookmarksList"></div>
+          <div class="bookmarks-empty" id="bookmarksEmpty">Nenhum marcador ainda.</div>
+        </section>
+      </div>
+    </aside>
+
+    <!-- Help overlay -->
+    <div class="help-overlay" id="helpOverlay" hidden aria-hidden="true" role="dialog" aria-label="Atalhos de teclado">
+      <div class="help-card">
+        <div class="help-head">
+          <h2>Atalhos</h2>
+          <button class="icon-btn small" id="btnCloseHelp" aria-label="Fechar">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+        <div class="help-grid">
+          <div class="help-item"><kbd>←</kbd><kbd>→</kbd><span>Página anterior / próxima</span></div>
+          <div class="help-item"><kbd>PgUp</kbd><kbd>PgDn</kbd><span>Página anterior / próxima</span></div>
+          <div class="help-item"><kbd>Espaço</kbd><span>Próxima página (Shift+Espaço volta)</span></div>
+          <div class="help-item"><kbd>+</kbd><kbd>-</kbd><span>Zoom</span></div>
+          <div class="help-item"><kbd>0</kbd><span>Redefinir zoom</span></div>
+          <div class="help-item"><kbd>F</kbd><span>Tela cheia</span></div>
+          <div class="help-item"><kbd>D</kbd><span>1 / 2 páginas</span></div>
+          <div class="help-item"><kbd>S</kbd><span>Alternar ajuste</span></div>
+          <div class="help-item"><kbd>R</kbd><span>Girar</span></div>
+          <div class="help-item"><kbd>G</kbd><span>Ir para página</span></div>
+          <div class="help-item"><kbd>B</kbd><span>Marcador</span></div>
+          <div class="help-item"><kbd>I</kbd><span>Painel lateral</span></div>
+          <div class="help-item"><kbd>?</kbd><span>Esta ajuda</span></div>
+          <div class="help-item"><kbd>Esc</kbd><span>Fechar painel / voltar</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap" aria-live="polite" aria-atomic="true"></div>
+  <script type="module" src="reader.js?v=1"></script>
+</body>
+</html>

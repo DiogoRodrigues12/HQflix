@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>
+    // Resolve assets corretamente em file:// e em http://localhost:PORT/catalogo (com ou sem barra).
+    (function () {
+      var isFile = location.protocol === 'file:';
+      if (!isFile) {
+        // <base> faz styles.css/data/catalog.json resolverem para /catalogo/ mesmo quando a URL e /catalogo (sem barra).
+        var base = document.createElement('base');
+        base.href = location.origin + '/catalogo/';
+        document.head.appendChild(base);
+        // Canonicaliza a URL visivel para /catalogo/ sem recarregar.
+        var p = location.pathname;
+        var canon = null;
+        if (p === '/catalogo' || p === '/catalogo/index' || p === '/catalogo/index.html') canon = '/catalogo/';
+        else if (!p.endsWith('/') && !/\.[a-z0-9]+$/i.test((p.split('/').pop() || ''))) canon = p + '/';
+        if (canon && p !== canon) {
+          try { history.replaceState(null, '', canon + location.search + location.hash); } catch (e) { /* ignore */ }
+        }
+      }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@300;400;500;600;700;800&family=Barlow+Condensed:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=6">
+</head>
+<body>
+  <!-- Ambient background layers -->
+  <div class="ambient ambient-a" aria-hidden="true"></div>
+  <div class="ambient ambient-b" aria-hidden="true"></div>
+
+  <!-- Top Navigation -->
+  <header class="topbar" id="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#home" data-route="home" aria-label="HQflix início">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="32" height="32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#ff3d5a"/>
+                <stop offset="100%" stop-color="#ff8a3d"/>
+              </linearGradient>
+            </defs>
+            <rect x="2" y="2" width="28" height="28" rx="8" fill="url(#lg)"/>
+            <path d="M10 9h3v5h6V9h3v14h-3v-6h-6v6h-3V9z" fill="#fff"/>
+            <path d="M23.5 6.5l1 2 2 .3-1.5 1.4.4 2-1.9-1-1.9 1 .4-2L20.5 8.8l2-.3 1-2z" fill="#fff" opacity=".9"/>
+          </svg>
+        </span>
+        <span class="brand-name">HQ<span class="brand-flix">flix</span></span>
+      </a>
+
+      <nav class="main-nav" aria-label="Navegação principal">
+        <button class="nav-link active" data-route="home">Início</button>
+        <button class="nav-link" data-route="library">Biblioteca</button>
+        <button class="nav-link" data-route="mylist">Minha Lista</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <div class="search-wrap" id="searchWrap">
+          <button class="icon-btn" id="searchToggle" aria-label="Abrir busca" aria-expanded="false" aria-controls="searchInput">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          </button>
+          <input type="search" id="searchInput" class="search-input" placeholder="Buscar título, arco, edição..." autocomplete="off" spellcheck="false">
+          <kbd class="search-kbd" id="searchKbd">/</kbd>
+        </div>
+        <button class="icon-btn mobile-nav-toggle" id="mobileNavToggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="mobileMenu">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <div class="avatar" title="Seu perfil local" aria-hidden="true">
+          <span>HQ</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile menu -->
+  <div class="mobile-menu" id="mobileMenu" aria-hidden="true">
+    <button class="mobile-menu-link" data-route="home">Início</button>
+    <button class="mobile-menu-link" data-route="library">Biblioteca</button>
+    <button class="mobile-menu-link" data-route="mylist">Minha Lista</button>
+  </div>
+
+  <!-- Main content -->
+  <main id="app" class="app">
+
+    <!-- HOME VIEW -->
+    <div id="homeView" class="view">
+
+      <!-- Hero -->
+      <section class="hero" id="hero" aria-label="Destaque">
+        <div class="hero-backdrop" id="heroBackdrop">
+          <div class="hero-backdrop-art" id="heroBackdropArt"></div>
+          <div class="hero-backdrop-grid" aria-hidden="true"></div>
+        </div>
+        <div class="hero-inner">
+          <div class="hero-copy">
+            <p class="eyebrow hero-eyebrow" id="heroEyebrow">
+              <span class="eyebrow-line"></span>
+              <span id="heroEyebrowText">Sua coleção DC</span>
+            </p>
+            <h1 class="hero-title" id="heroTitle">HQ<span class="text-accent">flix</span></h1>
+            <p class="hero-meta" id="heroMeta"></p>
+            <p class="hero-desc" id="heroDesc">Seu catálogo pessoal de HQs da DC. Explore os marcos que fundaram um universo, mergulhe nas sagas mais aclamadas e leia tudo direto no navegador — com um leitor feito sob medida.</p>
+            <div class="hero-actions">
+              <button class="btn btn-primary" id="heroReadBtn">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5L8 5.5z"/></svg>
+                <span>Ler agora</span>
+              </button>
+              <button class="btn btn-secondary" id="heroInfoBtn">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v.01M12 11v6"/></svg>
+                <span>Mais informações</span>
+              </button>
+            </div>
+            <div class="hero-badges" id="heroBadges"></div>
+          </div>
+          <div class="hero-showcase" id="heroShowcase">
+            <div class="hero-cover-card" id="heroCoverCard">
+              <div class="hero-cover-glow" aria-hidden="true"></div>
+              <div class="hero-cover-frame">
+                <div class="cover-art" id="heroCoverArt">
+                  <div class="cover-placeholder" id="heroCoverPlaceholder">
+                    <span class="cover-placeholder-series" id="heroCoverSeries">ACTION COMICS</span>
+                    <span class="cover-placeholder-issue" id="heroCoverIssue">#1</span>
+                    <span class="cover-placeholder-year" id="heroCoverYear">1938</span>
+                  </div>
+                </div>
+              </div>
+              <div class="hero-cover-spine" aria-hidden="true"></div>
+            </div>
+          </div>
+        </div>
+        <div class="hero-progress" id="heroProgress" aria-label="Destaques">
+          <button class="hero-dot active" data-hero="0" aria-label="Destaque 1"></button>
+          <button class="hero-dot" data-hero="1" aria-label="Destaque 2"></button>
+          <button class="hero-dot" data-hero="2" aria-label="Destaque 3"></button>
+          <button class="hero-dot" data-hero="3" aria-label="Destaque 4"></button>
+        </div>
+      </section>
+
+      <!-- Continue Reading -->
+      <section class="row-section" id="continueSection" style="display:none">
+        <div class="row-header">
+          <div class="row-header-left">
+            <p class="eyebrow"><span class="eyebrow-line"></span>Retome de onde parou</p>
+            <h2 class="row-title">Continuar lendo</h2>
+          </div>
+          <div class="row-controls">
+            <button class="row-arrow" data-scroll="continueRow" data-dir="-1" aria-label="Rolar para esquerda">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
+            <button class="row-arrow" data-scroll="continueRow" data-dir="1" aria-label="Rolar para direita">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="row-scroller" id="continueRow" tabindex="0"></div>
+      </section>
+
+      <!-- Catalog Rows (rendered by JS) -->
+      <div id="catalogRows"></div>
+    </div>
+
+    <!-- LIBRARY VIEW -->
+    <div id="libraryView" class="view" style="display:none">
+      <section class="library-hero">
+        <div class="library-hero-inner">
+          <p class="eyebrow"><span class="eyebrow-line"></span>Explorar tudo</p>
+          <h1 class="page-title">Biblioteca completa</h1>
+          <p class="page-subtitle">Todas as <span id="libraryCount">0</span> HQs da sua coleção. Filtre por série, arco ou estado de leitura.</p>
+        </div>
+      </section>
+
+      <section class="filters-bar" id="filtersBar">
+        <div class="filters-inner">
+          <div class="filter-group">
+            <label class="filter-label" for="filterSeries">Série</label>
+            <select class="filter-select" id="filterSeries">
+              <option value="all">Todas as séries</option>
+              <option value="Action Comics">Action Comics</option>
+              <option value="Detective Comics">Detective Comics</option>
+              <option value="New Fun">New Fun</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label class="filter-label" for="filterSection">Arco / Coleção</label>
+            <select class="filter-select" id="filterSection">
+              <option value="all">Todos os arcos</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label class="filter-label" for="filterSort">Ordenar por</label>
+            <select class="filter-select" id="filterSort">
+              <option value="recommended">Recomendados</option>
+              <option value="year-asc">Ano (mais antigo)</option>
+              <option value="year-desc">Ano (mais recente)</option>
+              <option value="issue-asc">Número (crescente)</option>
+              <option value="issue-desc">Número (decrescente)</option>
+              <option value="title-asc">Título (A-Z)</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label class="filter-label" for="filterStatus">Status</label>
+            <select class="filter-select" id="filterStatus">
+              <option value="all">Todos</option>
+              <option value="unread">Não lidos</option>
+              <option value="reading">Lendo</option>
+              <option value="read">Concluídos</option>
+              <option value="favorite">Favoritos</option>
+            </select>
+          </div>
+          <div class="filter-group filter-group-search">
+            <label class="filter-label" for="librarySearch">Busca</label>
+            <input type="search" id="librarySearch" class="filter-input" placeholder="Ex: Warworld, #871, Snyder...">
+          </div>
+        </div>
+        <div class="filters-meta">
+          <span id="libraryResultsCount" class="filters-results">0 HQs</span>
+          <button class="btn-ghost" id="clearFilters">Limpar filtros</button>
+        </div>
+      </section>
+
+      <section class="library-grid-wrap">
+        <div class="library-grid" id="libraryGrid"></div>
+        <div class="empty-state" id="libraryEmpty" style="display:none">
+          <div class="empty-icon">⌕</div>
+          <h3>Nenhuma HQ encontrada</h3>
+          <p>Tente ajustar os filtros ou a busca.</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- MY LIST VIEW -->
+    <div id="mylistView" class="view" style="display:none">
+      <section class="library-hero">
+        <div class="library-hero-inner">
+          <p class="eyebrow"><span class="eyebrow-line"></span>Sua coleção pessoal</p>
+          <h1 class="page-title">Minha Lista</h1>
+          <p class="page-subtitle">HQs que você favoritou ou está lendo. Tudo salvo localmente neste navegador.</p>
+        </div>
+      </section>
+
+      <section class="row-section" id="mylistFavoritesSection">
+        <div class="row-header">
+          <div class="row-header-left">
+            <p class="eyebrow"><span class="eyebrow-line"></span>Favoritos</p>
+            <h2 class="row-title">Minha Lista</h2>
+          </div>
+        </div>
+        <div class="library-grid" id="mylistGrid"></div>
+        <div class="empty-state" id="mylistEmpty">
+          <div class="empty-icon">♡</div>
+          <h3>Sua lista está vazia</h3>
+          <p>Explore o catálogo e clique em <strong>+ Minha Lista</strong> para salvar HQs aqui.</p>
+          <button class="btn btn-primary" id="mylistGoHome" style="margin-top:18px">Explorar catálogo</button>
+        </div>
+      </section>
+
+      <section class="row-section" id="mylistHistorySection">
+        <div class="row-header">
+          <div class="row-header-left">
+            <p class="eyebrow"><span class="eyebrow-line"></span>Histórico</p>
+            <h2 class="row-title">Lidos recentemente</h2>
+          </div>
+          <button class="btn-ghost" id="clearHistoryBtn">Limpar histórico</button>
+        </div>
+        <div class="library-grid" id="historyGrid"></div>
+        <div class="empty-state small" id="historyEmpty">
+          <p>Nenhuma HQ lida ainda. Quando você abrir uma edição, ela aparece aqui.</p>
+        </div>
+      </section>
+    </div>
+
+  </main>
+
+  <!-- Detail Modal -->
+  <div class="modal-overlay" id="detailModal" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Detalhes da HQ">
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-panel" role="document">
+      <button class="modal-close" id="modalClose" aria-label="Fechar">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+      <div class="modal-hero" id="modalHero">
+        <div class="modal-hero-bg" id="modalHeroBg"></div>
+        <div class="modal-hero-content">
+          <div class="modal-cover" id="modalCover"></div>
+          <div class="modal-headline">
+            <p class="eyebrow"><span class="eyebrow-line"></span><span id="modalSeries">Série</span></p>
+            <h2 class="modal-title" id="modalTitle">Título</h2>
+            <div class="modal-meta-line" id="modalMetaLine"></div>
+            <div class="modal-actions">
+              <button class="btn btn-primary" id="modalReadBtn">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5L8 5.5z"/></svg>
+                <span id="modalReadLabel">Ler agora</span>
+              </button>
+              <button class="btn btn-secondary" id="modalListBtn">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" id="modalListIcon"><path d="M12 5v14M5 12h14"/></svg>
+                <span id="modalListLabel">Minha Lista</span>
+              </button>
+              <button class="btn-icon-round" id="modalMarkReadBtn" aria-label="Marcar como lido" title="Marcar como lido">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="modal-body-main">
+          <p class="modal-synopsis" id="modalSynopsis"></p>
+          <div class="modal-tags" id="modalTags"></div>
+        </div>
+        <div class="modal-body-side">
+          <dl class="modal-details">
+            <div><dt>Formato</dt><dd id="modalFormat">—</dd></div>
+            <div><dt>Tamanho</dt><dd id="modalSize">—</dd></div>
+            <div><dt>Arquivo</dt><dd id="modalFile" class="modal-file">—</dd></div>
+            <div><dt>Progresso</dt><dd id="modalProgress">Não iniciado</dd></div>
+          </dl>
+          <button class="btn-ghost modal-copy-path" id="modalCopyPath">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+            <span>Copiar caminho do arquivo</span>
+          </button>
+        </div>
+      </div>
+      <div class="modal-more">
+        <div class="row-header compact">
+          <div class="row-header-left">
+            <p class="eyebrow"><span class="eyebrow-line"></span>Mais deste arco</p>
+            <h3 class="row-title small" id="modalMoreTitle">Edições relacionadas</h3>
+          </div>
+        </div>
+        <div class="modal-more-row" id="modalMoreRow"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast-wrap" id="toastWrap" aria-live="polite" aria-atomic="true"></div>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <span class="brand-name">HQ<span class="brand-flix">flix</span></span>
+        <p>Seu catálogo pessoal de HQs. Feito para a sua coleção.</p>
+      </div>
+      <div class="footer-meta">
+        <p id="footerStats">Carregando catálogo...</p>
+        <p class="footer-note">Os arquivos CBR/CBZ permanecem na sua máquina. Nada é enviado para a internet.</p>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js?v=6"></script>
+</body>
+</html>
