@@ -4,8 +4,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { CATALOGO_DIR, PORT, HOST, AUTH_USER, AUTH_PASS } from './src/config.js';
-import { loadCatalog, getCatalogPublic, getItemById, resolveItemFile } from './src/catalog.js';
+import { loadCatalog, getCatalogPublic, getItemById } from './src/catalog.js';
 import { getArchiveMeta, getPageBuffer } from './src/archive.js';
+import { ensureLocalFileForItem, getStorageInfo } from './src/storage.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -56,7 +57,7 @@ function parsePage(raw) {
 }
 
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, name: 'HQflix', ts: new Date().toISOString() });
+  res.json({ ok: true, name: 'HQflix', ts: new Date().toISOString(), storage: getStorageInfo() });
 });
 
 app.get('/api/catalog', asyncHandler(async (req, res) => {
@@ -69,10 +70,9 @@ app.get('/api/catalog', asyncHandler(async (req, res) => {
 app.get('/api/read/:id/meta', asyncHandler(async (req, res) => {
   const item = await getItemById(req.params.id);
   if (!item) return res.status(404).json({ error: 'HQ não encontrada.' });
-  const abs = resolveItemFile(item);
-  if (!abs) return res.status(400).json({ error: 'Arquivo da HQ inválido.' });
+  const fileRef = await ensureLocalFileForItem(item);
 
-  const meta = await getArchiveMeta({ itemId: item.id, absPath: abs });
+  const meta = await getArchiveMeta({ itemId: item.id, absPath: fileRef.path });
   res.set('Cache-Control', 'no-store');
   res.json({
     id: item.id,
@@ -95,13 +95,12 @@ app.get('/api/read/:id/meta', asyncHandler(async (req, res) => {
 app.get('/api/read/:id/page/:page', asyncHandler(async (req, res) => {
   const item = await getItemById(req.params.id);
   if (!item) return res.status(404).json({ error: 'HQ não encontrada.' });
-  const abs = resolveItemFile(item);
-  if (!abs) return res.status(400).json({ error: 'Arquivo da HQ inválido.' });
+  const fileRef = await ensureLocalFileForItem(item);
 
   const pageIndex = parsePage(req.params.page);
   if (pageIndex == null) return res.status(400).json({ error: 'Número de página inválido.' });
 
-  const page = await getPageBuffer({ itemId: item.id, absPath: abs, pageIndex });
+  const page = await getPageBuffer({ itemId: item.id, absPath: fileRef.path, pageIndex });
   res.set('Content-Type', page.mime);
   res.set('Cache-Control', 'public, max-age=31536000, immutable');
   res.set('X-Page-Count', String(page.total));
@@ -112,9 +111,8 @@ app.get('/api/read/:id/page/:page', asyncHandler(async (req, res) => {
 app.get('/api/read/:id/pages', asyncHandler(async (req, res) => {
   const item = await getItemById(req.params.id);
   if (!item) return res.status(404).json({ error: 'HQ não encontrada.' });
-  const abs = resolveItemFile(item);
-  if (!abs) return res.status(400).json({ error: 'Arquivo da HQ inválido.' });
-  const meta = await getArchiveMeta({ itemId: item.id, absPath: abs });
+  const fileRef = await ensureLocalFileForItem(item);
+  const meta = await getArchiveMeta({ itemId: item.id, absPath: fileRef.path });
   res.set('Cache-Control', 'no-store');
   res.json({ id: item.id, totalPages: meta.totalPages, pages: meta.pages });
 }));
@@ -160,7 +158,12 @@ async function start() {
   });
 }
 
-start().catch((err) => {
-  console.error('[HQflix] Falha ao iniciar servidor:', err);
-  process.exit(1);
-});
+export default app;
+
+const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === __filename;
+if (isDirectRun && !process.env.VERCEL) {
+  start().catch((err) => {
+    console.error('[HQflix] Falha ao iniciar servidor:', err);
+    process.exit(1);
+  });
+}
