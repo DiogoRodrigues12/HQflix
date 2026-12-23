@@ -25,3 +25,7 @@ catalogo/_tail*.js
 catalogo/_rest.js
 catalogo/_ui.css
 catalogo/_patch*
+
+# Cloudflare tunnel binary
+cloudflared.exe
+

@@ -3,7 +3,7 @@ import compression from 'compression';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { CATALOGO_DIR, PORT, HOST } from './src/config.js';
+import { CATALOGO_DIR, PORT, HOST, AUTH_USER, AUTH_PASS } from './src/config.js';
 import { loadCatalog, getCatalogPublic, getItemById, resolveItemFile } from './src/catalog.js';
 import { getArchiveMeta, getPageBuffer } from './src/archive.js';
 
@@ -13,6 +13,37 @@ const __dirname = path.dirname(__filename);
 const app = express();
 app.disable('x-powered-by');
 app.use(compression());
+
+function isAuthEnabled() {
+  return Boolean(AUTH_USER && AUTH_PASS);
+}
+
+function unauthorized(res) {
+  res.set('WWW-Authenticate', 'Basic realm="HQflix", charset="UTF-8"');
+  res.status(401).send('Autenticação necessária.');
+}
+
+function basicAuth(req, res, next) {
+  if (!isAuthEnabled()) return next();
+  // allow health check without auth (useful for local checks)
+  if (req.path === '/api/health') return next();
+
+  const header = String(req.headers.authorization || '');
+  if (!header.startsWith('Basic ')) return unauthorized(res);
+  let decoded = '';
+  try {
+    decoded = Buffer.from(header.slice(6), 'base64').toString('utf8');
+  } catch {
+    return unauthorized(res);
+  }
+  const idx = decoded.indexOf(':');
+  const user = idx >= 0 ? decoded.slice(0, idx) : decoded;
+  const pass = idx >= 0 ? decoded.slice(idx + 1) : '';
+  if (user === AUTH_USER && pass === AUTH_PASS) return next();
+  return unauthorized(res);
+}
+
+app.use(basicAuth);
 
 function asyncHandler(fn) {
   return (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -123,6 +154,8 @@ async function start() {
     console.log('');
     console.log('  HQflix rodando!');
     console.log(`  ➜  http://${HOST}:${PORT}/catalogo/`);
+    if (isAuthEnabled()) console.log('  🔒 Login/senha ativados (HQFLIX_USER/HQFLIX_PASS).');
+    else console.log('  🔓 Sem login (defina HQFLIX_USER e HQFLIX_PASS para proteger).');
     console.log('');
   });
 }

@@ -15,6 +15,9 @@ export const CATALOG_PATH = path.join(DATA_DIR, 'catalog.json');
 export const PORT = Number(process.env.PORT) || 8787;
 export const HOST = process.env.HOST || '127.0.0.1';
 
+export const AUTH_USER = String(process.env.HQFLIX_USER || '').trim();
+export const AUTH_PASS = String(process.env.HQFLIX_PASS || '');
+
 export const IMAGE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif', '.bmp']);
 export const ARCHIVE_EXTS = new Set(['.cbr', '.cbz', '.zip', '.rar']);
 
