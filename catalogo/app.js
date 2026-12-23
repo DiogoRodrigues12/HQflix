@@ -154,6 +154,7 @@ function getFavItems(){ return state.items.filter(i=>isFav(i.id)); }
 
 function rowHTML({id,kicker,title,subtitle,items,moreRoute=null}){
   if(!items.length) return '';
+  const shown = items.slice(0, 24);
   return `
   <section class="row-section" id="row-${escapeHtml(id)}">
     <div class="row-header">
@@ -171,7 +172,7 @@ function rowHTML({id,kicker,title,subtitle,items,moreRoute=null}){
       </div>
     </div>
     <div class="row-scroller" id="rowbody-${escapeHtml(id)}">
-      ${items.map((it,idx)=>cardHTML(it,{eager: idx < 6})).join('')}
+      ${shown.map((it)=>cardHTML(it,{eager: false})).join('')}
     </div>
   </section>`;
 }
@@ -183,7 +184,7 @@ function renderHome(){
   if (continueSection && continueRow) {
     if(continueItems.length){
       continueSection.style.display = '';
-      continueRow.innerHTML = continueItems.map((it,idx)=>cardHTML(it,{compact:true, eager: idx<6})).join('');
+      continueRow.innerHTML = continueItems.slice(0, 24).map((it)=>cardHTML(it,{compact:true, eager: false})).join('');
     } else {
       continueSection.style.display = 'none';
       continueRow.innerHTML = '';
@@ -297,11 +298,28 @@ function applyFilters(){
 function renderLibrary(){
   syncLibraryControls();
   const list = applyFilters();
+  const key = [state.search,state.filterSeries,state.filterSection,state.filterStatus,state.sort].join('|');
+  if (state._libKey !== key) { state._libKey = key; state.libraryLimit = 48; }
   $('#libraryCount').textContent = `${list.length} HQ${list.length===1?'':'s'}`;
   $('#libraryResultsCount').textContent = `${list.length} resultado${list.length===1?'':'s'}${state.search?` para "${state.search}"`:''}`;
   const grid = $('#libraryGrid');
-  grid.innerHTML = list.map((it,idx)=>cardHTML(it,{eager: idx<12})).join('');
+  const limit = state.libraryLimit || 48;
+  const shown = list.slice(0, limit);
+  grid.innerHTML = shown.map((it)=>cardHTML(it,{eager: false})).join('');
   $('#libraryEmpty').style.display = list.length ? 'none' : 'flex';
+  let moreWrap = document.getElementById('libraryMoreWrap');
+  if (!moreWrap) {
+    moreWrap = document.createElement('div');
+    moreWrap.id = 'libraryMoreWrap';
+    moreWrap.style.cssText = 'display:flex;justify-content:center;padding:18px 0 8px;';
+    grid.insertAdjacentElement('afterend', moreWrap);
+  }
+  const remaining = Math.max(0, list.length - shown.length);
+  moreWrap.innerHTML = remaining > 0
+    ? `<button class="btn-ghost" id="libraryMoreBtn" type="button">Carregar mais (${remaining})</button>`
+    : '';
+  const moreBtn = document.getElementById('libraryMoreBtn');
+  if (moreBtn) moreBtn.onclick = () => { state.libraryLimit = (state.libraryLimit || 48) + 48; renderLibrary(); };
   bindCards(grid);
 }
 
