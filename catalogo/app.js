@@ -50,7 +50,8 @@ function coverHTML(item, extraClass='', eager=false){
   const safeIssue = escapeHtml(prettyIssue(item));
   const safeYear = escapeHtml(String(item.year||'—'));
   if(url){
-    return `<div class="cover ${extraClass}"><img loading="${eager?'eager':'lazy'}" decoding="async" src="${escapeHtml(url)}" alt="${escapeHtml(item.title)}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><div class="cover-fallback" style="display:none;--ph-a:${a};--ph-b:${b}"><span class="cover-fallback-series">${safeSeries}</span><span class="cover-fallback-issue">${safeIssue}</span><span class="cover-fallback-year">${safeYear}</span></div></div>`;
+    const imgAttrs = eager ? `src="${escapeHtml(url)}" loading="eager" fetchpriority="high"` : `data-src="${escapeHtml(url)}" loading="lazy"`;
+    return `<div class="cover ${extraClass}"><img ${imgAttrs} decoding="async" alt="${escapeHtml(item.title)}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><div class="cover-fallback" style="display:none;--ph-a:${a};--ph-b:${b}"><span class="cover-fallback-series">${safeSeries}</span><span class="cover-fallback-issue">${safeIssue}</span><span class="cover-fallback-year">${safeYear}</span></div></div>`;
   }
   return `<div class="cover ${extraClass}"><div class="cover-fallback" style="--ph-a:${a};--ph-b:${b}"><span class="cover-fallback-series">${safeSeries}</span><span class="cover-fallback-issue">${safeIssue}</span><span class="cover-fallback-year">${safeYear}</span></div></div>`;
 }
@@ -236,6 +237,30 @@ function bindRowControls(root=document){
   });
 }
 
+let _imgObserver = null;
+function getImgObserver(){
+  if (_imgObserver) return _imgObserver;
+  if (!('IntersectionObserver' in window)) return null;
+  _imgObserver = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      const img = entry.target;
+      const src = img.getAttribute('data-src');
+      if (src) { img.src = src; img.removeAttribute('data-src'); }
+      _imgObserver.unobserve(img);
+    });
+  }, { rootMargin: '300px 0px' });
+  return _imgObserver;
+}
+function hydrateLazyImages(root=document){
+  const imgs = (root.querySelectorAll ? root : document).querySelectorAll('img[data-src]');
+  const obs = getImgObserver();
+  imgs.forEach(img => {
+    if (obs) obs.observe(img);
+    else { img.src = img.getAttribute('data-src'); img.removeAttribute('data-src'); }
+  });
+}
+
 function bindCards(root=document){
   $$('.card[data-id]', root).forEach(card=>{
     if(card.dataset.boundCard) return;
@@ -247,6 +272,7 @@ function bindCards(root=document){
     });
     card.addEventListener('keydown', (e)=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); openModal(card.dataset.id); } });
   });
+  hydrateLazyImages(root);
 }
 
 function syncLibraryControls(){
