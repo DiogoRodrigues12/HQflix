@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@400;500;600;700;800&family=Barlow+Condensed:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="reader.css?v=1">
+  <link rel="stylesheet" href="reader.css?v=2">
 </head>
 <body>
   <div class="app" id="app" data-panel="closed">
@@ -170,6 +170,22 @@
       </div>
     </footer>
 
+    <!-- Fullscreen HUD -->
+    <div class="fs-hud" id="fsHud" aria-hidden="true">
+      <div class="fs-hud-inner">
+        <button class="fs-hud-btn" id="fsPrev" aria-label="Página anterior" title="Página anterior">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <div class="fs-hud-page" id="fsPageLabel">- / -</div>
+        <button class="fs-hud-btn" id="fsNext" aria-label="Próxima página" title="Próxima página">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+        <button class="fs-hud-btn fs-hud-exit" id="fsExit" aria-label="Sair da tela cheia" title="Sair da tela cheia (F/Esc)">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v3a2 2 0 01-2 2H3m18 0h-3a2 2 0 01-2-2V3m0 18v-3a2 2 0 012-2h3M3 16h3a2 2 0 012 2v3"/></svg>
+        </button>
+      </div>
+    </div>
+
     <!-- Side panel -->
     <aside class="side-panel" id="sidePanel" aria-label="Painel lateral" aria-hidden="true">
       <div class="panel-head">
@@ -252,6 +268,6 @@
   </div>
 
   <div class="toast-wrap" id="toastWrap" aria-live="polite" aria-atomic="true"></div>
-  <script type="module" src="reader.js?v=1"></script>
+  <script type="module" src="reader.js?v=2"></script>
 </body>
 </html>

@@ -117,6 +117,8 @@ const state = {
   rotation: 0,
   panel: false,
   panelTab: 'info',
+  fullscreen: false,
+  pseudoFullscreen: false,
   loading: false,
   pendingToken: 0,
   thumbsBuilt: false,
@@ -136,6 +138,11 @@ const els = {
   btnBookmark: $('#btnBookmark'),
   btnFullscreen: $('#btnFullscreen'),
   btnPanel: $('#btnPanel'),
+  fsHud: $('#fsHud'),
+  fsPrev: $('#fsPrev'),
+  fsNext: $('#fsNext'),
+  fsExit: $('#fsExit'),
+  fsPageLabel: $('#fsPageLabel'),
   stage: $('#stage'),
   stageWrap: $('#stageWrap'),
   spread: $('#spread'),
@@ -332,10 +339,15 @@ function syncTop() {
   els.pageInput.value = String(state.page);
   const pct = state.total > 1 ? ((state.page - 1) / (state.total - 1)) * 100 : 0;
   els.pageSlider.style.setProperty('--p', pct + '%');
-  els.btnPrev.disabled = state.page <= 1;
-  els.btnNext.disabled = state.page >= state.total;
-  els.zonePrev.disabled = state.page <= 1;
-  els.zoneNext.disabled = state.page >= state.total;
+  const atStart = state.page <= 1;
+  const atEnd = state.page >= state.total;
+  els.btnPrev.disabled = atStart;
+  els.btnNext.disabled = atEnd;
+  els.zonePrev.disabled = atStart;
+  els.zoneNext.disabled = atEnd;
+  if (els.fsPageLabel) els.fsPageLabel.textContent = `${state.page} / ${state.total || '-'}`;
+  if (els.fsPrev) els.fsPrev.disabled = atStart;
+  if (els.fsNext) els.fsNext.disabled = atEnd;
   syncBookmarkButton();
   syncProgressUI();
   updateDocumentTitle();
@@ -560,17 +572,60 @@ function rotate() {
   els.imgB.style.transform = state.rotation ? `rotate(${state.rotation}deg)` : '';
 }
 
+let _fsHudTimer = null;
+function showFsHud() {
+  if (!els.fsHud || !state.fullscreen) return;
+  els.fsHud.classList.add('show');
+  els.fsHud.classList.remove('hide');
+  clearTimeout(_fsHudTimer);
+  _fsHudTimer = setTimeout(() => {
+    if (!state.fullscreen) return;
+    // keep visible if focus is inside HUD
+    if (els.fsHud.contains(document.activeElement)) return;
+    els.fsHud.classList.remove('show');
+    els.fsHud.classList.add('hide');
+  }, 2200);
+}
+function hideFsHud() {
+  if (!els.fsHud) return;
+  els.fsHud.classList.remove('show');
+  els.fsHud.classList.add('hide');
+}
+
 function toggleFullscreen() {
-  if (!document.fullscreenElement) {
-    document.documentElement.requestFullscreen?.().catch(() => {});
+  const doc = document;
+  const el = document.documentElement;
+  const canNative = !!(el.requestFullscreen || el.webkitRequestFullscreen);
+  if (canNative) {
+    if (!doc.fullscreenElement && !doc.webkitFullscreenElement) {
+      const p = el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen();
+      if (p && typeof p.catch === 'function') p.catch(() => { state.pseudoFullscreen = !state.pseudoFullscreen; syncFullscreenIcon(); });
+    } else {
+      const p = doc.exitFullscreen ? doc.exitFullscreen() : doc.webkitExitFullscreen?.();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    }
   } else {
-    document.exitFullscreen?.().catch(() => {});
+    // Fallback (e.g. some mobile browsers): pseudo-fullscreen
+    state.pseudoFullscreen = !state.pseudoFullscreen;
+    syncFullscreenIcon();
   }
 }
 function syncFullscreenIcon() {
-  const on = !!document.fullscreenElement;
+  const on = !!(document.fullscreenElement || document.webkitFullscreenElement || state.pseudoFullscreen);
+  state.fullscreen = on;
+  els.app.classList.toggle('is-fullscreen', on);
   els.btnFullscreen.classList.toggle('active', on);
   els.btnFullscreen.setAttribute('aria-pressed', on ? 'true' : 'false');
+  if (on) {
+    // maximize reading area
+    closePanel();
+    if (state.fit !== 'screen' && state.fit !== 'width') setFit('screen');
+    showFsHud();
+  } else {
+    hideFsHud();
+  }
+  // re-apply layout after chrome changes size
+  requestAnimationFrame(() => applyLayout());
 }
 
 function openPanel(tab) {
@@ -731,6 +786,16 @@ function wireEvents() {
 
   els.btnFullscreen.addEventListener('click', toggleFullscreen);
   document.addEventListener('fullscreenchange', syncFullscreenIcon);
+  document.addEventListener('webkitfullscreenchange', syncFullscreenIcon);
+
+  // Fullscreen HUD
+  if (els.fsPrev) els.fsPrev.addEventListener('click', (e) => { e.stopPropagation(); prevPage(); showFsHud(); });
+  if (els.fsNext) els.fsNext.addEventListener('click', (e) => { e.stopPropagation(); nextPage(); showFsHud(); });
+  if (els.fsExit) els.fsExit.addEventListener('click', (e) => { e.stopPropagation(); toggleFullscreen(); });
+  const revealHud = () => { if (state.fullscreen) showFsHud(); };
+  ['mousemove','pointermove','touchstart','click'].forEach(evt => {
+    els.stageWrap.addEventListener(evt, revealHud, { passive: true });
+  });
 
   els.btnPanel.addEventListener('click', () => togglePanel());
   els.btnClosePanel.addEventListener('click', closePanel);
@@ -776,6 +841,7 @@ function wireEvents() {
     if (key === '?' ) { e.preventDefault(); toggleHelp(); return; }
     if (key === 'escape') {
       if (state.panel) { e.preventDefault(); closePanel(); return; }
+      if (state.fullscreen) { e.preventDefault(); toggleFullscreen(); return; }
       window.location.href = 'index.html';
     }
   });
