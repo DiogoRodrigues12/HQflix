@@ -115,8 +115,9 @@ function renderHero(){
   const cover = coverUrl(item);
   const backdrop = $('#heroBackdropArt');
   if (backdrop) {
-    backdrop.innerHTML = cover
-      ? `<img src="${escapeHtml(cover)}" alt="" class="hero-bg-img" loading="eager" decoding="async"><div class="hero-bg-scrim"></div>`
+    const isMobile = window.matchMedia && window.matchMedia('(max-width: 860px)').matches;
+    backdrop.innerHTML = (!isMobile && cover)
+      ? `<img src="${escapeHtml(cover)}" alt="" class="hero-bg-img" loading="eager" decoding="async" fetchpriority="low"><div class="hero-bg-scrim"></div>`
       : `<div class="hero-bg-fallback" style="--ph-a:${a};--ph-b:${b}"></div><div class="hero-bg-scrim"></div>`;
   }
   const eyebrow = $('#heroEyebrowText'); if (eyebrow) eyebrow.textContent = section ? section.title : item.series;
@@ -190,16 +191,28 @@ function renderHome(){
       continueRow.innerHTML = '';
     }
   }
-  const rows = [];
-  // Recommended / classics / featured by sections
-  for(const sec of state.sections){
-    const items = state.items.filter(i=>i.section===sec.id);
-    if(!items.length) continue;
-    rows.push(rowHTML({ id: sec.id, kicker: sec.kicker || 'Coleção', title: sec.title, subtitle: sec.description, items, moreRoute:'library' }));
+  const allRows = [];
+  for (const sec of state.sections) {
+    const items = state.items.filter(i => i.section === sec.id);
+    if (!items.length) continue;
+    allRows.push(rowHTML({ id: sec.id, kicker: sec.kicker || 'Coleção', title: sec.title, subtitle: sec.description, items, moreRoute: 'library' }));
   }
-  $('#catalogRows').innerHTML = rows.join('') || `<div class="empty-state" style="display:flex"><div class="empty-icon">?</div><h3>Nenhuma HQ encontrada</h3><p>O catálogo está vazio.</p></div>`;
+  const first = allRows.slice(0, 2).join('');
+  const rest = allRows.slice(2);
+  const container = $('#catalogRows');
+  container.innerHTML = first || `<div class="empty-state" style="display:flex"><div class="empty-icon">?</div><h3>Nenhuma HQ encontrada</h3><p>O catálogo está vazio.</p></div>`;
   bindRowControls($('#homeView'));
   bindCards($('#homeView'));
+  if (rest.length) {
+    const renderRest = () => {
+      if (!container || !container.isConnected) return;
+      container.insertAdjacentHTML('beforeend', rest.join(''));
+      bindRowControls($('#homeView'));
+      bindCards($('#homeView'));
+    };
+    if ('requestIdleCallback' in window) requestIdleCallback(renderRest, { timeout: 1200 });
+    else setTimeout(renderRest, 400);
+  }
 }
 
 function bindRowControls(root=document){

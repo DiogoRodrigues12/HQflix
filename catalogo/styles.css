@@ -1664,6 +1664,17 @@ dl, dt, dd { margin: 0; }
   .modal-panel { border-radius: 10px; }
   .modal-title { font-size: 42px; }
 }
+
+/* Mobile/perf safeguards */
+.row-section, .library-grid { content-visibility: auto; contain-intrinsic-size: 1px 600px; }
+.comic-card { content-visibility: auto; contain-intrinsic-size: 220px 380px; }
+@media (max-width: 860px) {
+  .hero-backdrop-grid, .hero-cover-glow { display: none !important; }
+  .hero-bg-img { filter: none !important; transform: none !important; }
+  .modal-hero-img { filter: none !important; transform: none !important; }
+  .ambient { display: none !important; }
+  .topbar { backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
